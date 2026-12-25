@@ -29,6 +29,18 @@ from dataclasses import dataclass, field, asdict
 from typing import List, Dict, Optional, Tuple
 from pathlib import Path
 
+def _get_resource_dir() -> str:
+    if getattr(sys, "frozen", False):
+        return getattr(sys, "_MEIPASS", os.path.dirname(sys.executable))
+    return os.path.dirname(os.path.abspath(__file__))
+
+def _get_user_data_dir() -> str:
+    if getattr(sys, "frozen", False):
+        d = os.path.join(os.environ.get("LOCALAPPDATA") or os.path.expanduser("~"), "KPDFStudio")
+        os.makedirs(d, exist_ok=True)
+        return d
+    return os.path.dirname(os.path.abspath(__file__))
+
 import pymupdf as fitz
 
 from PyQt6.QtCore import Qt, QRectF, QPointF, QPoint, QSize, QSizeF, pyqtSignal, QBuffer, QIODevice, QTimer, QEvent, QFileSystemWatcher, QCoreApplication, QMimeData
@@ -75,7 +87,8 @@ def ensure_ui_indicator_icons() -> Dict[str, str]:
     Generates crisp 18x18 PNG icons for QCheckBox and QRadioButton indicators
     so that unchecked and checked states are 100% visible in Light, Dark, and System themes.
     """
-    icon_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "_ui_icons")
+    res_icon_dir = os.path.join(_get_resource_dir(), "_ui_icons")
+    icon_dir = res_icon_dir if os.path.isdir(res_icon_dir) else os.path.join(_get_user_data_dir(), "_ui_icons")
     os.makedirs(icon_dir, exist_ok=True)
     paths: Dict[str, str] = {}
 
@@ -147,7 +160,10 @@ def ensure_ui_indicator_icons() -> Dict[str, str]:
 
 def ensure_app_icon() -> str:
     """Generates a modern multi-size app_icon.ico and app_icon.png for K-PDF Studio if not present."""
-    base_dir = os.path.dirname(os.path.abspath(__file__))
+    res_ico = os.path.join(_get_resource_dir(), "app_icon.ico")
+    if os.path.exists(res_ico):
+        return res_ico
+    base_dir = _get_user_data_dir()
     ico_path = os.path.join(base_dir, "app_icon.ico")
     png_path = os.path.join(base_dir, "app_icon.png")
     if os.path.exists(ico_path):
@@ -374,7 +390,7 @@ class KoreanFontRegistry:
         self._discover_fonts(force=True)
 
     def _discover_fonts(self, force: bool = False):
-        cache_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "kpdf_font_cache.json")
+        cache_path = os.path.join(_get_user_data_dir(), "kpdf_font_cache.json")
         current_sig = self._get_current_fonts_signature()
 
         if not force and os.path.exists(cache_path):
@@ -6268,7 +6284,7 @@ class DynamicStackedWidget(QStackedWidget):
 # =====================================================================
 
 class KPDFStudioWindow(QMainWindow):
-    SETTINGS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "kpdf_settings.json")
+    SETTINGS_FILE = os.path.join(_get_user_data_dir(), "kpdf_settings.json")
 
     def __init__(self, initial_pdf: Optional[str] = None):
         super().__init__()
@@ -9595,7 +9611,7 @@ class KPDFStudioWindow(QMainWindow):
         doc.close()
 
         new_name = f"새_문서_{len(self.doc_tabs) + 1}.pdf"
-        target_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), new_name)
+        target_path = os.path.join(_get_user_data_dir(), new_name)
         try:
             with open(target_path, "wb") as f:
                 f.write(raw_bytes)
