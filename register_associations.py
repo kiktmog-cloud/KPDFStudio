@@ -1,6 +1,7 @@
 import sys
 import io
 import os
+import shutil
 import winreg
 import ctypes
 
@@ -36,7 +37,7 @@ def get_base_dir():
         pass
 
     # 3순위: 알려진 위치 폴백
-    fallback = r"G:\내 드라이브\종합집계_260416\Tools_툴즈_260715\KPDFStudio"
+    fallback = r"G:\내 드라이브\261202_툴즈_공용\KPDFStudio"
     if os.path.exists(os.path.join(fallback, EXE_NAME)):
         return fallback
 
@@ -49,10 +50,29 @@ def notify_shell():
     except Exception:
         pass
 
+def ensure_local_icon(src_ico):
+    """구글 드라이브(G:) 등 지연 마운트 경로의 아이콘이 부팅 시 흰색으로 깨지는 현상을 방지하기 위해
+    로컬 %LOCALAPPDATA%\\KPDFStudio\\app_icon.ico 로 복사한 경로를 반환합니다."""
+    if not src_ico or not os.path.exists(src_ico):
+        return src_ico
+    local_app = os.environ.get("LOCALAPPDATA")
+    if not local_app:
+        return src_ico
+    try:
+        cache_dir = os.path.join(local_app, "KPDFStudio")
+        os.makedirs(cache_dir, exist_ok=True)
+        dst_ico = os.path.join(cache_dir, "app_icon.ico")
+        if os.path.abspath(src_ico).lower() != os.path.abspath(dst_ico).lower():
+            shutil.copy2(src_ico, dst_ico)
+        return dst_ico
+    except Exception:
+        return src_ico
+
 def register():
     script_dir = get_base_dir()
     exe_path = os.path.join(script_dir, EXE_NAME)
-    ico_path = os.path.join(script_dir, "app_icon.ico")
+    src_ico_path = os.path.join(script_dir, "app_icon.ico")
+    ico_path = ensure_local_icon(src_ico_path)
 
     if not os.path.exists(exe_path):
         print(f"[ERROR] {exe_path} not found!")

@@ -1,8 +1,8 @@
 # K-PDF Studio (한글 특화 PDF 뷰어 & 편집기) — 프로젝트 인수인계 및 개발 내역서
 
-> **최종 업데이트:** 2026-12-08  
+> **최종 업데이트:** 2026-12-27  
 > **프로젝트 경로:** `G:\내 드라이브\261202_툴즈_공용\KPDFStudio`  
-> **메인 소스 파일:** [`kpdf_studio.py`](file:///G:/내%20드라이브/261202_툴즈_공용/KPDFStudio/kpdf_studio.py) (단일 파일 완결형 PyQt6 + PyMuPDF + Win32 GDI/Spooler + PowerPoint COM 엔진 애플리케이션, 11,838 라인)  
+> **메인 소스 파일:** [`kpdf_studio.py`](file:///G:/내%20드라이브/261202_툴즈_공용/KPDFStudio/kpdf_studio.py) (단일 파일 완결형 PyQt6 + PyMuPDF + Win32 GDI/Spooler + PowerPoint COM 엔진 애플리케이션, 12,130 라인)  
 > **독립 네이티브 런처:** [`KPDFStudio.exe`](file:///G:/내%20드라이브/261202_툴즈_공용/KPDFStudio/KPDFStudio.exe) (26KB 초경량 윈도우 연결/아이콘 전용 네이티브 EXE)  
 > **기본 앱(연결 프로그램) 등록기:** [`register_kpdf_default.bat`](file:///G:/내%20드라이브/261202_툴즈_공용/KPDFStudio/register_kpdf_default.bat) (또는 [`register_associations.py`](file:///G:/내%20드라이브/261202_툴즈_공용/KPDFStudio/register_associations.py))  
 > **실행 배치 파일:** [`run_kpdf_studio.bat`](file:///G:/내%20드라이브/261202_툴즈_공용/KPDFStudio/run_kpdf_studio.bat)  
@@ -681,7 +681,7 @@ nomacs 및 KSeeStudio와 동일하게, PDF 문서를 열람하거나 편집 중�
 
 ---
 
-## 4. `kpdf_studio.py` 전체 코드 맵 (주요 심볼 및 라인 번호, 2026-12-08 기준 11,838줄)
+## 4. `kpdf_studio.py` 전체 코드 맵 (주요 심볼 및 라인 번호, 2026-12-27 기준 12,130줄)
 
 | 라인 범위 | 클래스 / 함수명 | 역할 |
 | :--- | :--- | :--- |
@@ -804,4 +804,21 @@ K-PDF Studio의 소스 코드는 사용자 본인이 직접 창작·구현한 �
 ### 추후 확장 메모 (3번 옵션 — 로컬 AI 인페인팅)
 * **목적:** 스캔본/이미지 PDF에서 굵은 도장이나 넓은 박스처럼 OpenCV 인페인팅만으로 경계가 번질 수 있는 영역의 배경 곡선·패턴까지 AI로 자연스럽게 복원.
 * **구현 방향:** 현재 PC 환경에 `onnxruntime`이 이미 설치되어 있으므로, 경량 **LaMa (Large Mask Inpainting)** `.onnx` 모델(약 200MB 내외, 별도 다운로드/동봉 필요)을 `compute_smart_inpaint_png()`와 동일한 인터페이스(선택 영역 + 패딩 크롭 입력 → 복원 PNG 바이트 반환)로 연결해 `"ai_inpaint"` 모드로 추가하면 됩니다.
+
+---
+
+## 10. PyInstaller 배포·macOS 호환 반영(2026-12-25) & 로컬 아이콘 캐시 영구 수정(2026-12-27)
+
+### ① 공개 배포판(`kiktmog-cloud/KPDFStudio`) PyInstaller·macOS 호환 동기화 (2026-12-25)
+* **리소스/사용자 데이터 경로 분리 (`_get_resource_dir`, `_get_user_data_dir`):**
+  * PyInstaller frozen 빌드(`sys.frozen`) 환경에서 번들 리소스(`_ui_icons`, `app_icon.ico`)는 `_MEIPASS`에서 읽고, 설정·글꼴 캐시·임시 새 문서는 `%LOCALAPPDATA%\KPDFStudio`에 기록하도록 분리. 일반 파이썬 실행 시에는 기존과 동일하게 소스 폴더 사용.
+* **macOS 호환성 보강:**
+  * `winreg` 조건부 임포트(`sys.platform == "win32"`), macOS 시스템/사용자 폰트 디렉토리(`/System/Library/Fonts`, `~/Library/Fonts` 등) 스캔, `_KPDFApplication(QApplication)`의 `QEvent.Type.FileOpen` Finder 열기 연동 및 `CFBundleName` 설정 추가.
+* **코드 정리:**
+  * `ContinuousPDFScrollArea`의 중복 `resizeEvent` 정의 제거 및 `hasattr(self, "resized")` 안전 가드 적용.
+  * 공개 레포(`kiktmog-cloud/KPDFStudio`)에 Windows Inno Setup 설치 스크립트(`installer.iss`) 및 GitHub Actions Release 워크플로우(`.github/workflows/release.yml`) 탑재.
+
+### ② 부팅 시 흰색 빈 문서 아이콘 깨짐 영구 해결 (2026-12-27)
+* **원인:** `.pdf` 연결 아이콘(`DefaultIcon`)과 작업표시줄 바로가기(`K-PDF Studio.lnk`)가 구글 드라이브(`G:\내 드라이브\...\app_icon.ico`)를 직접 가리키고 있어, Windows 로그온 시 `explorer.exe`가 `GoogleDriveFS.exe`의 `G:` 마운트보다 먼저 실행되며 아이콘 로드에 실패해 흰색 빈 문서로 캐시되던 현상.
+* **조치:** [`register_associations.py`](file:///G:/내%20드라이브/261202_툴즈_공용/KPDFStudio/register_associations.py), [`create_shortcut.py`](file:///G:/내%20드라이브/261202_툴즈_공용/KPDFStudio/create_shortcut.py), [`create_shortcut.ps1`](file:///G:/내%20드라이브/261202_툴즈_공용/KPDFStudio/create_shortcut.ps1)에 로컬 아이콘 캐시(`ensure_local_icon`)를 도입하여, 등록·바로가기 생성 시 `app_icon.ico`를 부팅 즉시 접근 가능한 `%LOCALAPPDATA%\KPDFStudio\app_icon.ico`로 복사하고 해당 로컬 경로를 레지스트리와 `.lnk`에 기록하도록 영구 개선.
 

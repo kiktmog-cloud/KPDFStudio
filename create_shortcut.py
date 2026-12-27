@@ -1,4 +1,4 @@
-import sys, io, os
+import sys, io, os, shutil
 
 if sys.platform == 'win32':
     try:
@@ -56,10 +56,28 @@ def make_shortcut(target_lnk, target_exe, arguments, work_dir, icon_path, descri
         except Exception:
             return False
 
+def ensure_local_icon(src_ico):
+    """구글 드라이브(G:) 지연 마운트로 인한 흰색 아이콘 캐시 깨짐 방지를 위해
+    로컬 %LOCALAPPDATA%\\KPDFStudio\\app_icon.ico 로 복사한 경로를 반환합니다."""
+    if not src_ico or not os.path.exists(src_ico):
+        return src_ico
+    local_app = os.environ.get("LOCALAPPDATA")
+    if not local_app:
+        return src_ico
+    try:
+        cache_dir = os.path.join(local_app, "KPDFStudio")
+        os.makedirs(cache_dir, exist_ok=True)
+        dst_ico = os.path.join(cache_dir, "app_icon.ico")
+        if os.path.abspath(src_ico).lower() != os.path.abspath(dst_ico).lower():
+            shutil.copy2(src_ico, dst_ico)
+        return dst_ico
+    except Exception:
+        return src_ico
+
 def main():
     script_dir = os.path.abspath(os.path.dirname(__file__))
     py_script = os.path.join(script_dir, "kpdf_studio.py")
-    ico_file = os.path.join(script_dir, "app_icon.ico")
+    ico_file = ensure_local_icon(os.path.join(script_dir, "app_icon.ico"))
     pythonw = find_pythonw()
 
     arguments = f'"{py_script}"'

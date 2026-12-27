@@ -4,7 +4,23 @@ $ErrorActionPreference = 'Stop'
 $workDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 if (-not $workDir) { $workDir = (Get-Location).Path }
 $script = Join-Path $workDir "kpdf_studio.py"
-$ico = Join-Path $workDir "app_icon.ico"
+$srcIco = Join-Path $workDir "app_icon.ico"
+
+# 구글 드라이브(G:) 지연 마운트로 인한 흰색 아이콘 깨짐 방지: 로컬 C: 캐시 사용
+$ico = $srcIco
+if ((Test-Path $srcIco) -and $env:LOCALAPPDATA) {
+    try {
+        $localIconDir = Join-Path $env:LOCALAPPDATA "KPDFStudio"
+        if (-not (Test-Path $localIconDir)) {
+            New-Item -ItemType Directory -Path $localIconDir -Force | Out-Null
+        }
+        $localIco = Join-Path $localIconDir "app_icon.ico"
+        Copy-Item -Path $srcIco -Destination $localIco -Force
+        $ico = $localIco
+    } catch {
+        $ico = $srcIco
+    }
+}
 
 # pythonw.exe 탐색
 $pyCmd = Get-Command pythonw -ErrorAction SilentlyContinue
